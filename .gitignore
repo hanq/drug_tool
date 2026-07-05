@@ -1,0 +1,16 @@
+# Build cache
+.gocache/
+build/
+
+# Runtime data
+data/
+
+# Build artifacts
+*.exe
+*.log
+*.err
+
+# IDE
+.vscode/
+.idea/
+*.swp

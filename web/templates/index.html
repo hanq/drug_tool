@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1300">
+<title>CDE 药品信息检索</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f5f6fa; color: #333; }
+.header { background: #1a237e; color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 20px; font-weight: 600; }
+.header .info { font-size: 13px; opacity: 0.85; }
+.container { max-width: 1400px; margin: 0 auto; padding: 16px 24px; }
+
+/* Search area */
+.search-box { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.search-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.search-row input[type=text] { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+.search-row select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; background: #fff; }
+.search-row button { padding: 8px 24px; background: #1a237e; color: #fff; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.search-row button:hover { background: #283593; }
+
+/* Stats bar */
+.stats-bar { display: flex; gap: 24px; margin: 12px 0 16px; flex-wrap: wrap; }
+.stat-item { background: #fff; border-radius: 8px; padding: 12px 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); min-width: 100px; }
+.stat-item .label { font-size: 12px; color: #888; }
+.stat-item .value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.stat-item .value.green { color: #2e7d32; }
+.stat-item .value.red { color: #c62828; }
+.stat-item .value.orange { color: #e65100; }
+.stat-item .value.blue { color: #1565c0; }
+
+/* Change alerts */
+.change-alert { padding: 10px 16px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.change-alert.added { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+.change-alert.deleted { background: #fce4ec; color: #c62828; border: 1px solid #ef9a9a; }
+.change-alert.modified { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.badge.added { background: #2e7d32; color: #fff; }
+.badge.deleted { background: #c62828; color: #fff; }
+.badge.modified { background: #e65100; color: #fff; }
+
+/* Snapshot selector */
+.snapshot-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.snapshot-bar select { padding: 6px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+.snapshot-bar .label { font-size: 13px; color: #666; }
+
+/* Table */
+.table-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #f5f5f5; padding: 10px 12px; text-align: left; font-weight: 600; white-space: nowrap; border-bottom: 2px solid #e0e0e0; }
+td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
+tr:hover td { background: #fafafa; }
+tr.row-added td { background: #e8f5e9; }
+tr.row-deleted td { background: #fce4ec; text-decoration: line-through; opacity: 0.7; }
+tr.row-modified td { background: #fff3e0; }
+.changed-icon { margin-right: 4px; font-size: 14px; }
+
+/* Pagination */
+.pagination { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-size: 13px; }
+.pagination button { padding: 6px 14px; border: 1px solid #ddd; border-radius: 4px; background: #fff; cursor: pointer; }
+.pagination button:hover { background: #f0f0f0; }
+.pagination button:disabled { opacity: 0.4; cursor: default; }
+.pagination .page-info { color: #666; }
+.pagination select { padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px; }
+
+/* Section badge */
+.section-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+.section-clinical_trial { background: #e3f2fd; color: #1565c0; }
+.section-breakthrough { background: #f3e5f5; color: #7b1fa2; }
+.section-priority_review { background: #fff3e0; color: #e65100; }
+.section-acceptance { background: #e8f5e9; color: #2e7d32; }
+
+.no-data { text-align: center; padding: 48px; color: #999; }
+.loading { text-align: center; padding: 24px; color: #999; }
+
+.section-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.section-tab { padding: 6px 16px; border-radius: 20px; border: 1px solid #ddd; background: #fff; cursor: pointer; font-size: 13px; }
+.section-tab.active { background: #1a237e; color: #fff; border-color: #1a237e; }
+.section-tab:hover:not(.active) { background: #f0f0f0; }
+
+@media (max-width: 768px) {
+  .search-row { flex-direction: column; }
+  .search-row input[type=text] { width: 100%; }
+  .stats-bar { gap: 8px; }
+  .stat-item { min-width: 80px; padding: 8px 12px; }
+  .stat-item .value { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📋 CDE 药品数据浏览器</h1>
+    <div class="info">数据来源：国家药品监督管理局药品审评中心 · 每日更新</div>
+  </div>
+  <div class="info" id="snapshotInfo">快照 #{{.CurrentID}} · {{.CurrentDate}} · 共 {{.TotalCount}} 条记录</div>
+</div>
+
+<div class="container">
+  <!-- Change Summary -->
+  {{if .Changes}}
+  <div style="margin-bottom: 8px;">
+    {{range .Changes}}
+    <div class="change-alert {{.ChangeType}}">
+      <span class="badge {{.ChangeType}}">{{.ChangeType}}</span>
+      <strong>{{.DrugName}}</strong> ({{.AcceptID}}) —
+      {{if eq .ChangeType "added"}}新增记录，来源：{{.Section}}{{end}}
+      {{if eq .ChangeType "deleted"}}已移除，来源：{{.Section}}{{end}}
+      {{if eq .ChangeType "modified"}}信息有变更，来源：{{.Section}}{{end}}
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-item"><div class="label">总记录数</div><div class="value blue">{{.TotalCount}}</div></div>
+    <div class="stat-item"><div class="label">新增</div><div class="value green">{{.Stats.TotalAdded}}</div></div>
+    <div class="stat-item"><div class="label">删除</div><div class="value red">{{.Stats.TotalDeleted}}</div></div>
+    <div class="stat-item"><div class="label">变更</div><div class="value orange">{{.Stats.TotalModified}}</div></div>
+    <div class="stat-item"><div class="label">临床试验</div><div class="value">{{.Stats.ClinicalTrial}}</div></div>
+    <div class="stat-item"><div class="label">突破性治疗</div><div class="value">{{add .Stats.BreakthroughPub .Stats.BreakthroughList}}</div></div>
+    <div class="stat-item"><div class="label">优先评审</div><div class="value">{{add .Stats.PriorityPlan .Stats.PriorityIncluded}}</div></div>
+    <div class="stat-item"><div class="label">受理品种</div><div class="value">{{add .Stats.Acceptance .Stats.UnderReview}}</div></div>
+  </div>
+
+  <!-- Snapshot Selector -->
+  <div class="snapshot-bar">
+    <span class="label">📅 数据版本：</span>
+    <select id="snapshotSelect" onchange="switchSnapshot(this.value)">
+      {{range .Snapshots}}
+      <option value="{{.ID}}" {{if eq .ID $.CurrentID}}selected{{end}}>
+        #{{.ID}} {{.RunDate}} ({{.Status}})
+      </option>
+      {{end}}
+    </select>
+    <span style="font-size:12px;color:#999;">
+      点击行查看详情 · 变更记录自动高亮
+    </span>
+  </div>
+
+  <!-- Search -->
+  <div class="search-box">
+    <div class="section-tabs" id="sectionTabs">
+      <span class="section-tab active" data-section="" onclick="setSection(this, '')">全部</span>
+      <span class="section-tab" data-section="clinical_trial" onclick="setSection(this, 'clinical_trial')">临床试验</span>
+      <span class="section-tab" data-section="breakthrough" onclick="setSection(this, 'breakthrough')">突破性治疗</span>
+      <span class="section-tab" data-section="priority_review" onclick="setSection(this, 'priority_review')">优先评审</span>
+      <span class="section-tab" data-section="acceptance" onclick="setSection(this, 'acceptance')">受理品种</span>
+    </div>
+    <div class="search-row">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <label style="font-size:13px;color:#555;white-space:nowrap;">受理号: <input type="text" id="filterAcceptId" style="width:120px;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;" onkeydown="if(event.key==='Enter') search()"></label>
+        <label style="font-size:13px;color:#555;white-space:nowrap;">药品名称: <input type="text" id="filterDrugName" style="width:140px;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;" onkeydown="if(event.key==='Enter') search()"></label>
+        <label style="font-size:13px;color:#555;white-space:nowrap;">申请人: <input type="text" id="filterCompany" style="width:140px;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;" onkeydown="if(event.key==='Enter') search()"></label>
+        <label style="font-size:13px;color:#555;white-space:nowrap;">适应症: <input type="text" id="filterIndication" style="width:140px;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;" onkeydown="if(event.key==='Enter') search()"></label>
+        <button onclick="search()" style="padding:7px 20px;background:#1a237e;color:#fff;border:none;border-radius:4px;cursor:pointer;">🔍 搜索</button>
+        <button onclick="clearFilters()" style="padding:7px 14px;background:#f5f5f5;color:#666;border:1px solid #ddd;border-radius:4px;cursor:pointer;">✕ 清除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="table-wrap">
+    <div id="loadingIndicator" class="loading" style="display:none">加载中...</div>
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th width="40">#</th>
+          <th width="80">来源</th>
+          <th width="140">受理号</th>
+          <th>药品名称</th>
+          <th>申请人</th>
+          <th width="200">适应症</th>
+          <th width="80">注册分类</th>
+          <th width="80">药品类型</th>
+          <th width="80">申请类型</th>
+          <th width="90">日期</th>
+        </tr>
+      </thead>
+      <tbody id="resultBody">
+        {{range .Snapshots}}
+        {{end}}
+      </tbody>
+    </table>
+    <div id="noData" class="no-data" style="display:none">暂无数据，请先运行爬虫</div>
+    <div class="pagination" id="pagination">
+      <div>
+        <span id="pageInfo" class="page-info">共 0 条</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="prevBtn" onclick="goPage(currentPage-1)" disabled>上一页</button>
+        <span id="pageNum">1/1</span>
+        <button id="nextBtn" onclick="goPage(currentPage+1)" disabled>下一页</button>
+        <select id="pageSizeSelect" onchange="search()">
+          <option value="20">20条/页</option>
+          <option value="50" selected>50条/页</option>
+          <option value="100">100条/页</option>
+          <option value="200">200条/页</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var currentPage = 1;
+var currentSnapshot = {{.CurrentID}};
+var currentSection = "";
+var currentKeyword = "";
+var changeMap = {};
+
+// Build change lookup map
+(function() {
+  {{range .Changes}}
+  var key = "{{.AcceptID}}|{{.Section}}";
+  changeMap[key] = "{{.ChangeType}}";
+  {{end}}
+})();
+
+function search() {
+  currentKeyword = "";
+  currentPage = 1;
+  doSearch();
+}
+
+function doSearch() {
+  var ps = parseInt(document.getElementById("pageSizeSelect").value);
+  var url = "/api/search?snapshot=" + currentSnapshot + 
+    "&keyword=" + encodeURIComponent(currentKeyword) +
+    "&section=" + encodeURIComponent(currentSection) +
+    "&accept_id=" + encodeURIComponent(document.getElementById("filterAcceptId").value) +
+    "&drug_name=" + encodeURIComponent(document.getElementById("filterDrugName").value) +
+    "&company=" + encodeURIComponent(document.getElementById("filterCompany").value) +
+    "&indication=" + encodeURIComponent(document.getElementById("filterIndication").value) +
+    "&search_field=all" +
+    "&page=" + currentPage + "&page_size=" + ps;
+
+  document.getElementById("loadingIndicator").style.display = "block";
+  document.getElementById("resultBody").innerHTML = "";
+
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      document.getElementById("loadingIndicator").style.display = "none";
+      renderResults(data);
+    })
+    .catch(function(err) {
+      document.getElementById("loadingIndicator").style.display = "none";
+      document.getElementById("resultBody").innerHTML = "<tr><td colspan='10' class='no-data'>请求失败: " + err + "</td></tr>";
+    });
+}
+
+function renderResults(data) {
+  var tbody = document.getElementById("resultBody");
+  tbody.innerHTML = "";
+
+  if (!data.records || data.records.length === 0) {
+    tbody.innerHTML = "<tr><td colspan='10' class='no-data'>未找到匹配记录</td></tr>";
+    updatePagination(0, 1);
+    return;
+  }
+
+  // Build change map from this snapshot's changes
+  var localChangeMap = {};
+  if (data.changes) {
+    data.changes.forEach(function(c) {
+      var key = c.accept_id + "|" + c.section;
+      localChangeMap[key] = c.change_type;
+    });
+  }
+
+  data.records.forEach(function(r, i) {
+    var key = r.accept_id + "|" + r.section;
+    var ct = localChangeMap[key] || changeMap[key] || "";
+    var rowClass = "";
+    var icon = "";
+    if (ct === "added") { rowClass = "row-added"; icon = "🟢"; }
+    else if (ct === "deleted") { rowClass = "row-deleted"; icon = "🔴"; }
+    else if (ct === "modified") { rowClass = "row-modified"; icon = "🟡"; }
+
+    var sectionName = {clinical_trial:"临床试验", breakthrough:"突破性治疗", priority_review:"优先评审", acceptance:"受理品种"};
+    var sn = sectionName[r.section] || r.section;
+    var date = r.notice_date || r.create_date || r.apply_date || "";
+
+    var tr = document.createElement("tr");
+    tr.className = rowClass;
+    tr.style.cursor = "pointer";
+    tr.dataset.codeId = r.code_id || "";
+    tr.dataset.section = r.section;
+    tr.onclick = function() { toggleDetail(this, r, i); };
+    tr.innerHTML = "<td>" + icon + (data.page-1)*data.page_size + i + 1 + "</td>" +
+      "<td><span class='section-tag section-" + r.section + "'>" + sn + "</span></td>" +
+      "<td><strong>" + esc(r.accept_id) + "</strong></td>" +
+      "<td>" + esc(r.drug_name) + "</td>" +
+      "<td>" + esc(r.company) + "</td>" +
+      "<td>" + esc(r.indication) + "</td>" +
+      "<td>" + esc(r.register_kind) + "</td>" +
+      "<td>" + esc(r.drug_type) + "</td>" +
+      "<td>" + esc(r.apply_type) + "</td>" +
+      "<td>" + esc(date) + "</td>";
+    tbody.appendChild(tr);
+  });
+
+  updatePagination(data.total, data.page_size);
+}
+
+function updatePagination(total, pageSize) {
+  var pages = Math.max(1, Math.ceil(total / pageSize));
+  document.getElementById("pageInfo").textContent = "共 " + total + " 条";
+  document.getElementById("pageNum").textContent = currentPage + "/" + pages;
+  document.getElementById("prevBtn").disabled = currentPage <= 1;
+  document.getElementById("nextBtn").disabled = currentPage >= pages;
+}
+
+function goPage(p) {
+  currentPage = p;
+  doSearch();
+}
+
+function switchSnapshot(id) {
+  currentSnapshot = parseInt(id);
+  currentPage = 1;
+  // Reload the page to show new snapshot data
+  window.location.href = "/";
+}
+
+function setSection(el, section) {
+  document.querySelectorAll("#sectionTabs .section-tab").forEach(function(t) { t.classList.remove("active"); });
+  el.classList.add("active");
+  currentSection = section;
+  currentPage = 1;
+  doSearch();
+}
+
+var expandedRow = null;
+
+function clearFilters() {
+  document.getElementById("filterAcceptId").value = "";
+  document.getElementById("filterDrugName").value = "";
+  document.getElementById("filterCompany").value = "";
+  document.getElementById("filterIndication").value = "";
+  currentKeyword = "";
+  currentPage = 1;
+  doSearch();
+}
+
+function toggleDetail(tr, r, idx) {
+  // If clicking the same row, collapse it
+  if (expandedRow === tr) {
+    if (tr.nextSibling && tr.nextSibling.classList.contains("detail-row")) {
+      tr.nextSibling.remove();
+    }
+    expandedRow = null;
+    return;
+  }
+  
+  // Remove any existing detail row
+  if (expandedRow && expandedRow.nextSibling && expandedRow.nextSibling.classList.contains("detail-row")) {
+    expandedRow.nextSibling.remove();
+  }
+  
+  // Build the detail HTML from available data
+  var fields = [
+    ["受理号", r.accept_id],
+    ["药品名称", r.drug_name],
+    ["申请人", r.company],
+    ["适应症", r.indication],
+    ["注册分类", r.register_kind],
+    ["药品类型", r.drug_type],
+    ["申请类型", r.apply_type],
+    ["剂型", r.dosage_form],
+    ["给药方式", r.dosecn],
+    ["公示日期", r.notice_date],
+    ["公示截止日", r.end_notice_date],
+    ["申请日期", r.apply_date],
+    ["受理日期", r.create_date],
+    ["罕见病用药", r.rare_disease],
+    ["公示理由", r.notice_reason]
+  ];
+  
+  var html = '<div class="detail-panel">';
+  html += '<table style="width:100%">';
+  fields.forEach(function(f) {
+    if (!f[1]) return;
+    html += '<tr><td style="color:#888;width:120px;white-space:nowrap;padding:6px 12px;border-bottom:1px solid #f0f0f0;font-size:13px;">' + f[0] + '</td>';
+    html += '<td style="padding:6px 12px;border-bottom:1px solid #f0f0f0;font-size:13px;"><strong>' + esc(f[1]) + '</strong></td></tr>';
+  });
+  html += '</table></div>';
+  
+  // Try to fetch additional detail data (for breakthrough/priority)
+  var section = r.section;
+  var codeId = r.code_id;
+  if ((section === "breakthrough" || section === "priority_review") && codeId && !r.detail_fetched) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "/api/record/detail?section=" + encodeURIComponent(section) + "&code_id=" + encodeURIComponent(codeId), true);
+    xhr.onload = function() {
+      if (xhr.status === 200) {
+        try {
+          var detail = JSON.parse(xhr.responseText);
+          if (detail.code === 200 && detail.data) {
+            var d = detail.data;
+            var updates = "";
+            if (d.instruction && !r.indication) updates += "<tr><td style='color:#888;'>适应症</td><td><strong>" + esc(d.instruction) + "</strong></td></tr>";
+            if (d.noticeReason) updates += "<tr><td style='color:#888;'>公示理由</td><td><strong>" + esc(d.noticeReason) + "</strong></td></tr>";
+            if (d.formcn) updates += "<tr><td style='color:#888;'>剂型</td><td><strong>" + esc(d.formcn) + "</strong></td></tr>";
+            if (d.dosecn) updates += "<tr><td style='color:#888;'>给药方式</td><td><strong>" + esc(d.dosecn) + "</strong></td></tr>";
+            if (updates) {
+              var panel = tr.nextSibling.querySelector(".detail-panel table");
+              if (panel) panel.innerHTML += updates;
+            }
+          }
+        } catch(e) {}
+      }
+    };
+    xhr.send();
+  }
+  
+  // Insert detail row after the current row
+  var detailRow = document.createElement("tr");
+  detailRow.className = "detail-row";
+  detailRow.innerHTML = '<td colspan="10" style="padding:0;background:#f8f9fa;border-bottom:2px solid #dee2e6;">' + html + '</td>';
+  tr.parentNode.insertBefore(detailRow, tr.nextSibling);
+  expandedRow = tr;
+}
+
+function esc(s) { return s || ""; }
+
+// Auto-search on load
+setTimeout(function() { search(); }, 100);
+</script>
+</body>
+</html>
